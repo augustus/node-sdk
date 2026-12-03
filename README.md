@@ -76,7 +76,9 @@ const client = new Ivy({
 const balance = await client.balance.retrieve({ currency: 'EUR' });
 ```
 
-The key must be an unencrypted PKCS#8 PEM for Ed25519 or P-256. Keep its line breaks. A PEM stored on one line with `\n` escapes is rejected.
+The key must be an unencrypted PKCS#8 PEM for Ed25519, P-256 or ML-DSA-87. Keep its line breaks. A PEM stored on one line with `\n` escapes is rejected.
+
+ML-DSA-87 is a post-quantum algorithm. It needs Node.js 24.7 or later built with OpenSSL 3.5 or later, which the official Node.js builds include. Generate the key with `openssl genpkey -algorithm ML-DSA-87`, which also needs OpenSSL 3.5 or later. The PEM must include the key's seed, which OpenSSL writes by default. Node.js prints an experimental warning the first time it loads an ML-DSA-87 key.
 
 The client signs each retry again with a new nonce, and it does not follow redirects. To turn signing off on a client created with `withOptions()`, pass `signingPrivateKey: null`.
 

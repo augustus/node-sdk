@@ -7,6 +7,15 @@ type SigningCredentials = {
   signer: Signer;
 };
 
+type PublicJwk = {
+  kty?: string | undefined;
+  alg?: string | undefined;
+  crv?: string | undefined;
+  x?: string | undefined;
+  y?: string | undefined;
+  pub?: string | undefined;
+};
+
 function base64(bytes: Uint8Array): string {
   return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
 }
@@ -15,13 +24,25 @@ function base64url(bytes: Uint8Array): string {
   return base64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function importPrivateKey(bytes: Uint8Array<ArrayBuffer>): Promise<SigningKey> {
-  try {
-    return await crypto.subtle.importKey('pkcs8', bytes, 'Ed25519', true, ['sign']);
-  } catch {
-    return crypto.subtle.importKey('pkcs8', bytes, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
-  }
+function importPrivateKey(bytes: Uint8Array<ArrayBuffer>): Promise<SigningKey> {
+  const importAs = (algorithm: string | { name: string; namedCurve: string }) =>
+    crypto.subtle.importKey('pkcs8', bytes, algorithm, true, ['sign']);
+  return importAs('Ed25519')
+    .catch(() => importAs({ name: 'ECDSA', namedCurve: 'P-256' }))
+    .catch(() => importAs('ML-DSA-87'));
 }
+
+function thumbprintMembers(jwk: PublicJwk) {
+  if (jwk.kty === 'AKP') return { alg: jwk.alg, kty: jwk.kty, pub: jwk.pub };
+  if (jwk.kty === 'OKP') return { crv: jwk.crv, kty: jwk.kty, x: jwk.x };
+  return { crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y };
+}
+
+const signatureAlgorithms: Record<string, { name: string; parameters: { name: string; hash?: string } }> = {
+  Ed25519: { name: 'ed25519', parameters: { name: 'Ed25519' } },
+  ECDSA: { name: 'ecdsa-p256-sha256', parameters: { name: 'ECDSA', hash: 'SHA-256' } },
+  'ML-DSA-87': { name: 'ml-dsa-87', parameters: { name: 'ML-DSA-87' } },
+};
 
 async function signingCredentials(pem: string): Promise<SigningCredentials> {
   if (!globalThis.crypto?.subtle) {
@@ -33,32 +54,38 @@ async function signingCredentials(pem: string): Promise<SigningCredentials> {
   );
   const encoded = match?.[1];
   if (!encoded) {
-    throw new Error('Request signing requires an unencrypted PKCS#8 Ed25519 or P-256 private PEM key.');
-  }
-
-  let key: SigningKey;
-  try {
-    const bytes = Uint8Array.from(atob(encoded.replace(/\s/g, '')), (character) => character.charCodeAt(0));
-    key = await importPrivateKey(bytes);
-  } catch {
     throw new Error(
-      'Request signing requires a valid Ed25519 or P-256 private key. Check that this runtime supports the key algorithm in Web Crypto.',
+      'Request signing requires an unencrypted PKCS#8 Ed25519, P-256 or ML-DSA-87 private PEM key.',
     );
   }
 
-  const jwk = await crypto.subtle.exportKey('jwk', key);
-  const isEd25519 = key.algorithm.name === 'Ed25519';
-  const members =
-    isEd25519 ? { crv: jwk.crv, kty: jwk.kty, x: jwk.x } : { crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y };
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(members)));
+  let key: SigningKey;
+  let jwk: PublicJwk;
+  try {
+    const bytes = Uint8Array.from(atob(encoded.replace(/\s/g, '')), (character) => character.charCodeAt(0));
+    key = await importPrivateKey(bytes);
+    jwk = await crypto.subtle.exportKey('jwk', key);
+  } catch {
+    throw new Error(
+      'Request signing requires a valid Ed25519, P-256 or ML-DSA-87 private key. Check that this runtime supports the key algorithm in Web Crypto. ML-DSA-87 needs Node.js 24.7 or later with OpenSSL 3.5 or later, and a key that includes its seed.',
+    );
+  }
 
-  const algorithm = isEd25519 ? { name: 'Ed25519' } : { name: 'ECDSA', hash: 'SHA-256' };
+  const algorithm = signatureAlgorithms[key.algorithm.name];
+  if (!algorithm) {
+    throw new Error(`Request signing does not support ${key.algorithm.name} keys.`);
+  }
+
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(thumbprintMembers(jwk))),
+  );
   return {
     keyId: base64url(new Uint8Array(digest)),
     signer: {
-      algorithm: isEd25519 ? 'ed25519' : 'ecdsa-p256-sha256',
+      algorithm: algorithm.name,
       async sign(bytes) {
-        return new Uint8Array(await crypto.subtle.sign(algorithm, key, new Uint8Array(bytes)));
+        return new Uint8Array(await crypto.subtle.sign(algorithm.parameters, key, new Uint8Array(bytes)));
       },
     },
   };

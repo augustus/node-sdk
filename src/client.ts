@@ -129,7 +129,7 @@ type Environment = keyof typeof environments;
 
 export interface ClientOptions {
   /**
-   * Unencrypted PKCS#8 Ed25519 or P-256 private PEM key for automatic request signing.
+   * Unencrypted PKCS#8 Ed25519, P-256 or ML-DSA-87 private PEM key for automatic request signing.
    * Defaults to process.env['IVY_SIGNING_PRIVATE_KEY']. Kept client-side.
    * Pass null to disable signing on a client created with withOptions().
    */

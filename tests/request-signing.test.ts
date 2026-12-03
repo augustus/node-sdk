@@ -1,7 +1,15 @@
 import { verifySignature } from 'http-message-sig';
-import { createHash, generateKeyPairSync, verify, type KeyObject } from 'node:crypto';
+import {
+  createHash,
+  createPublicKey,
+  generateKeyPairSync,
+  KeyObject,
+  verify,
+  type JsonWebKey,
+} from 'node:crypto';
 import Client from '../src';
 import { inspect } from 'node:util';
+import fixtures from './signed-request-fixtures.json';
 
 jest.mock('../src/internal/utils/sleep', () => ({ sleep: async () => {} }));
 
@@ -9,9 +17,34 @@ const authorizationHeader = 'x-ivy-api-key';
 const apiKey = 'synthetic-test-key';
 const authorization = apiKey;
 
-function keyPair(algorithm: string) {
+const signatureAlgorithms: Record<string, string> = {
+  Ed25519: 'ed25519',
+  'P-256': 'ecdsa-p256-sha256',
+  'ML-DSA-87': 'ml-dsa-87',
+};
+
+async function keyPair(algorithm: string): Promise<{ privateKey: KeyObject; publicKey: KeyObject }> {
   if (algorithm === 'Ed25519') return generateKeyPairSync('ed25519');
-  return generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  if (algorithm === 'P-256') return generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const pair = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
+  if (!('privateKey' in pair)) throw new Error(`${algorithm} did not generate a key pair.`);
+  return { privateKey: KeyObject.from(pair.privateKey), publicKey: KeyObject.from(pair.publicKey) };
+}
+
+function thumbprintMembers(jwk: JsonWebKey) {
+  if (jwk.kty === 'AKP') return { alg: jwk['alg'], kty: jwk.kty, pub: jwk['pub'] };
+  if (jwk.kty === 'OKP') return { crv: jwk.crv, kty: jwk.kty, x: jwk.x };
+  return { crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y };
+}
+
+function keyId(publicKey: KeyObject): string {
+  const members = thumbprintMembers(publicKey.export({ format: 'jwk' }));
+  return createHash('sha256').update(JSON.stringify(members)).digest('base64url');
+}
+
+function verifyBytes(publicKey: KeyObject, bytes: Uint8Array, signature: Uint8Array): boolean {
+  const digest = publicKey.asymmetricKeyType === 'ec' ? 'sha256' : null;
+  return verify(digest, bytes, { key: publicKey, dsaEncoding: 'ieee-p1363' }, signature);
 }
 
 function privatePem(key: KeyObject): string {
@@ -31,14 +64,9 @@ async function verifyRequest(request: Request, publicKey: KeyObject, algorithm: 
   expect(parameters).toContain(';created=1800000000;');
   expect(parameters).toMatch(/;nonce="[A-Za-z0-9_-]{32}";/);
   expect(parameters).toContain(';tag="api-request"');
-  const jwk = publicKey.export({ format: 'jwk' });
-  const members =
-    algorithm === 'Ed25519' ?
-      { crv: jwk.crv, kty: jwk.kty, x: jwk.x }
-    : { crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y };
-  const keyId = createHash('sha256').update(JSON.stringify(members)).digest('base64url');
-  expect(parameters).toContain(`;keyid="${keyId}";`);
-  const signatureAlgorithm = algorithm === 'Ed25519' ? 'ed25519' : 'ecdsa-p256-sha256';
+  expect(parameters).toContain(`;keyid="${keyId(publicKey)}";`);
+  const signatureAlgorithm = signatureAlgorithms[algorithm];
+  if (!signatureAlgorithm) throw new Error(`No signature algorithm for ${algorithm}.`);
   const requiredComponents = ['@method', '@target-uri', authorizationHeader, 'content-digest'];
   for (const name of ['content-type', 'idempotency-key', 'api-version']) {
     if (request.headers.has(name)) requiredComponents.push(name);
@@ -61,26 +89,48 @@ async function verifyRequest(request: Request, publicKey: KeyObject, algorithm: 
       },
       resolveVerifier: () => ({
         algorithm: signatureAlgorithm,
-        verify: (bytes, signature) =>
-          verify(
-            algorithm === 'Ed25519' ? null : 'sha256',
-            bytes,
-            { key: publicKey, dsaEncoding: 'ieee-p1363' },
-            signature,
-          ),
+        verify: (bytes, signature) => verifyBytes(publicKey, bytes, signature),
       }),
     },
   );
 }
 
+describe('marble signed-request fixtures', () => {
+  it.each(fixtures)('verifies the $algorithm fixture with its keyid and signature base', async (fixture) => {
+    const publicKey = createPublicKey({ key: fixture.requestSigning.publicKey, format: 'jwk' });
+    expect(keyId(publicKey)).toBe(fixture.requestSigning.keyId);
+    expect(Object.values(signatureAlgorithms)).toContain(fixture.algorithm);
+    await verifySignature(
+      { ...fixture.request, kind: 'request' },
+      {
+        label: 'sig1',
+        policy: {
+          algorithms: [fixture.algorithm],
+          requiredComponents: ['@method', '@target-uri', 'authorization', 'content-digest'],
+          requiredParameters: ['created', 'nonce', 'keyid', 'tag'],
+          clockSkew: 60,
+          now: fixture.created,
+        },
+        resolveVerifier: () => ({
+          algorithm: fixture.algorithm,
+          verify: (bytes, signature) => {
+            expect(Buffer.from(bytes).toString()).toBe(fixture.signatureBase);
+            return verifyBytes(publicKey, bytes, signature);
+          },
+        }),
+      },
+    );
+  });
+});
+
 afterEach(() => jest.restoreAllMocks());
 
-describe.each(['Ed25519', 'P-256'])('automatic request signing: %s', (algorithm) => {
+describe.each(['Ed25519', 'P-256', 'ML-DSA-87'])('automatic request signing: %s', (algorithm) => {
   it.each(['GET', 'POST'])(
     'signs final %s requests with the registered public-key thumbprint',
     async (method) => {
       jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
-      const pair = keyPair(algorithm);
+      const pair = await keyPair(algorithm);
       const requests: Request[] = [];
       const client = new Client({
         apiKey,
@@ -123,7 +173,7 @@ describe.each(['Ed25519', 'P-256'])('automatic request signing: %s', (algorithm)
 
   it('replaces pre-existing signature headers with a fresh valid signature', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
-    const pair = keyPair(algorithm);
+    const pair = await keyPair(algorithm);
     const client = new Client({
       apiKey,
       signingPrivateKey: privatePem(pair.privateKey),
@@ -141,7 +191,7 @@ describe.each(['Ed25519', 'P-256'])('automatic request signing: %s', (algorithm)
 
   it('re-signs retries with unique nonces and preserves the idempotency key', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
-    const pair = keyPair(algorithm);
+    const pair = await keyPair(algorithm);
     const requests: Request[] = [];
     const client = new Client({
       apiKey,
@@ -168,8 +218,8 @@ describe.each(['Ed25519', 'P-256'])('automatic request signing: %s', (algorithm)
 describe('request signing configuration', () => {
   it('loads the signing key from IVY_SIGNING_PRIVATE_KEY and honors explicit overrides', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
-    const environmentPair = keyPair('Ed25519');
-    const explicitPair = keyPair('P-256');
+    const environmentPair = await keyPair('Ed25519');
+    const explicitPair = await keyPair('P-256');
     jest.replaceProperty(process, 'env', {
       ...process.env,
       IVY_SIGNING_PRIVATE_KEY: privatePem(environmentPair.privateKey),
@@ -194,8 +244,25 @@ describe('request signing configuration', () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it('uses the RFC 9964 thumbprint of an ML-DSA-87 key as the keyid', async () => {
+    const seed = Buffer.from(Array.from({ length: 32 }, (_, index) => index));
+    const pkcs8 = Buffer.concat([Buffer.from('3034020100300b060960864801650304031304228020', 'hex'), seed]);
+    const pem = `-----BEGIN PRIVATE KEY-----\n${pkcs8.toString('base64')}\n-----END PRIVATE KEY-----`;
+    let signatureInput: string | null = null;
+    const client = new Client({
+      apiKey,
+      signingPrivateKey: pem,
+      fetch: async (_url, init) => {
+        signatureInput = new Headers(init?.headers).get('signature-input');
+        return Response.json({ ok: true });
+      },
+    });
+    await client.get('/signing-test');
+    expect(signatureInput).toContain(';keyid="mFRsKlw6dHj1-DtDA2Q37S9_J-6bafDaCshNfEFXF4w";');
+  });
+
   it('explains missing runtime algorithm support without sending a request', async () => {
-    const pair = keyPair('Ed25519');
+    const pair = await keyPair('Ed25519');
     jest.spyOn(crypto.subtle, 'importKey').mockRejectedValue(new Error('Synthetic unsupported algorithm'));
     const fetch = jest.fn(async () => Response.json({ ok: true }));
     const client = new Client({ apiKey, fetch, signingPrivateKey: privatePem(pair.privateKey) });
@@ -206,7 +273,7 @@ describe('request signing configuration', () => {
   });
 
   it('preserves signing in withOptions and allows explicitly disabling it', async () => {
-    const pair = keyPair('Ed25519');
+    const pair = await keyPair('Ed25519');
     const signed: boolean[] = [];
     const client = new Client({
       apiKey,
@@ -222,34 +289,37 @@ describe('request signing configuration', () => {
     expect(inspect(client, { depth: 3 })).not.toContain('PRIVATE KEY');
   });
 
-  it('keeps private keys and signature material out of debug logs', async () => {
-    const pair = keyPair('Ed25519');
-    const pem = privatePem(pair.privateKey);
-    const entries: unknown[] = [];
-    let signature: string | null = null;
-    const log = (...arguments_: unknown[]) => {
-      entries.push(arguments_);
-    };
-    const client = new Client({
-      apiKey,
-      signingPrivateKey: pem,
-      logLevel: 'debug',
-      logger: { debug: log, info: log, warn: log, error: log },
-      fetch: async (_url, init) => {
-        signature = new Headers(init?.headers).get('signature');
-        return Response.json({ ok: true });
-      },
-    });
-    await client.get('/signing-test');
-    const serialized = JSON.stringify(entries);
-    expect(entries.length).toBeGreaterThan(0);
-    expect(serialized).not.toContain(pem);
-    expect(serialized).not.toContain('PRIVATE KEY');
-    expect(serialized).not.toContain(apiKey);
-    expect(serialized).not.toContain(';nonce=');
-    if (!signature) throw new Error('Request was not signed.');
-    expect(serialized).not.toContain(signature);
-  });
+  it.each(['Ed25519', 'ML-DSA-87'])(
+    'keeps %s private keys and signature material out of debug logs',
+    async (algorithm) => {
+      const pair = await keyPair(algorithm);
+      const pem = privatePem(pair.privateKey);
+      const entries: unknown[] = [];
+      let signature: string | null = null;
+      const log = (...arguments_: unknown[]) => {
+        entries.push(arguments_);
+      };
+      const client = new Client({
+        apiKey,
+        signingPrivateKey: pem,
+        logLevel: 'debug',
+        logger: { debug: log, info: log, warn: log, error: log },
+        fetch: async (_url, init) => {
+          signature = new Headers(init?.headers).get('signature');
+          return Response.json({ ok: true });
+        },
+      });
+      await client.get('/signing-test');
+      const serialized = JSON.stringify(entries);
+      expect(entries.length).toBeGreaterThan(0);
+      expect(serialized).not.toContain(pem);
+      expect(serialized).not.toContain('PRIVATE KEY');
+      expect(serialized).not.toContain(apiKey);
+      expect(serialized).not.toContain(';nonce=');
+      if (!signature) throw new Error('Request was not signed.');
+      expect(serialized).not.toContain(signature);
+    },
+  );
 
   it('leaves requests unsigned when no signing key is configured', async () => {
     const fetch = jest.fn(async (_url: string | URL | Request, init?: RequestInit) => {
@@ -271,12 +341,14 @@ describe('request signing configuration', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('rejects unsupported key algorithms before sending a request', async () => {
-    const pair = generateKeyPairSync('ec', { namedCurve: 'secp384r1' });
+  it.each([
+    ['P-384', async () => generateKeyPairSync('ec', { namedCurve: 'secp384r1' }).privateKey],
+    ['ML-DSA-65', async () => (await keyPair('ML-DSA-65')).privateKey],
+  ])('rejects unsupported %s keys before sending a request', async (_name, privateKey) => {
     const fetch = jest.fn(async () => Response.json({ ok: true }));
-    const client = new Client({ apiKey, signingPrivateKey: privatePem(pair.privateKey), fetch });
+    const client = new Client({ apiKey, signingPrivateKey: privatePem(await privateKey()), fetch });
     await expect(client.get('/signing-test')).rejects.toThrow(
-      'Request signing requires a valid Ed25519 or P-256 private key.',
+      'Request signing requires a valid Ed25519, P-256 or ML-DSA-87 private key.',
     );
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -284,7 +356,7 @@ describe('request signing configuration', () => {
   it.each(['text/plain', 'application/x-www-form-urlencoded'])(
     'rejects unsupported content type %s before sending a request',
     async (contentType) => {
-      const pair = keyPair('Ed25519');
+      const pair = await keyPair('Ed25519');
       const fetch = jest.fn(async () => Response.json({ ok: true }));
       const client = new Client({ apiKey, signingPrivateKey: privatePem(pair.privateKey), fetch });
       await expect(
