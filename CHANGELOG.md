@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.26.0](https://github.com/augustus/node-sdk/compare/v2.25.0...v2.26.0) (2026-12-03)
+
+
+### Features
+
+* **jup-2329:** sign pay by bank requests with ml-dsa-87 ([eb20ef7](https://github.com/augustus/node-sdk/commit/eb20ef79f9353f3a0fec066fb5931e9fdc48bd9c))
+* **jup-2329:** sign pay by bank requests with ml-dsa-87 ([964e915](https://github.com/augustus/node-sdk/commit/964e9156354b034783c0559a91e8d14a70b64f57))
+
 ## [2.25.0](https://github.com/augustus/node-sdk/compare/v2.24.0...v2.25.0) (2026-12-03)
 
 
