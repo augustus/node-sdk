@@ -1,7 +1,15 @@
 import { verifySignature } from 'http-message-sig';
-import { createHash, generateKeyPairSync, KeyObject, verify, type JsonWebKey } from 'node:crypto';
+import {
+  createHash,
+  createPublicKey,
+  generateKeyPairSync,
+  KeyObject,
+  verify,
+  type JsonWebKey,
+} from 'node:crypto';
 import Client from '../src';
 import { inspect } from 'node:util';
+import fixtures from './signed-request-fixtures.json';
 
 jest.mock('../src/internal/utils/sleep', () => ({ sleep: async () => {} }));
 
@@ -29,6 +37,16 @@ function thumbprintMembers(jwk: JsonWebKey) {
   return { crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y };
 }
 
+function keyId(publicKey: KeyObject): string {
+  const members = thumbprintMembers(publicKey.export({ format: 'jwk' }));
+  return createHash('sha256').update(JSON.stringify(members)).digest('base64url');
+}
+
+function verifyBytes(publicKey: KeyObject, bytes: Uint8Array, signature: Uint8Array): boolean {
+  const digest = publicKey.asymmetricKeyType === 'ec' ? 'sha256' : null;
+  return verify(digest, bytes, { key: publicKey, dsaEncoding: 'ieee-p1363' }, signature);
+}
+
 function privatePem(key: KeyObject): string {
   return key.export({ type: 'pkcs8', format: 'pem' }).toString();
 }
@@ -46,9 +64,7 @@ async function verifyRequest(request: Request, publicKey: KeyObject, algorithm: 
   expect(parameters).toContain(';created=1800000000;');
   expect(parameters).toMatch(/;nonce="[A-Za-z0-9_-]{32}";/);
   expect(parameters).toContain(';tag="api-request"');
-  const members = thumbprintMembers(publicKey.export({ format: 'jwk' }));
-  const keyId = createHash('sha256').update(JSON.stringify(members)).digest('base64url');
-  expect(parameters).toContain(`;keyid="${keyId}";`);
+  expect(parameters).toContain(`;keyid="${keyId(publicKey)}";`);
   const signatureAlgorithm = signatureAlgorithms[algorithm];
   if (!signatureAlgorithm) throw new Error(`No signature algorithm for ${algorithm}.`);
   const requiredComponents = ['@method', '@target-uri', authorizationHeader, 'content-digest'];
@@ -73,17 +89,39 @@ async function verifyRequest(request: Request, publicKey: KeyObject, algorithm: 
       },
       resolveVerifier: () => ({
         algorithm: signatureAlgorithm,
-        verify: (bytes, signature) =>
-          verify(
-            algorithm === 'P-256' ? 'sha256' : null,
-            bytes,
-            { key: publicKey, dsaEncoding: 'ieee-p1363' },
-            signature,
-          ),
+        verify: (bytes, signature) => verifyBytes(publicKey, bytes, signature),
       }),
     },
   );
 }
+
+describe('marble signed-request fixtures', () => {
+  it.each(fixtures)('verifies the $algorithm fixture with its keyid and signature base', async (fixture) => {
+    const publicKey = createPublicKey({ key: fixture.requestSigning.publicKey, format: 'jwk' });
+    expect(keyId(publicKey)).toBe(fixture.requestSigning.keyId);
+    expect(Object.values(signatureAlgorithms)).toContain(fixture.algorithm);
+    await verifySignature(
+      { ...fixture.request, kind: 'request' },
+      {
+        label: 'sig1',
+        policy: {
+          algorithms: [fixture.algorithm],
+          requiredComponents: ['@method', '@target-uri', 'authorization', 'content-digest'],
+          requiredParameters: ['created', 'nonce', 'keyid', 'tag'],
+          clockSkew: 60,
+          now: fixture.created,
+        },
+        resolveVerifier: () => ({
+          algorithm: fixture.algorithm,
+          verify: (bytes, signature) => {
+            expect(Buffer.from(bytes).toString()).toBe(fixture.signatureBase);
+            return verifyBytes(publicKey, bytes, signature);
+          },
+        }),
+      },
+    );
+  });
+});
 
 afterEach(() => jest.restoreAllMocks());
 
