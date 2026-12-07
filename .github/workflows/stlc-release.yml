@@ -67,6 +67,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Drop the private key from the job environment
+        if: always()
         run: echo "RELEASE_APP_PRIVATE_KEY=" >> "$GITHUB_ENV"
 
       - name: Release production and open/update its version PR

@@ -93,7 +93,7 @@ jobs:
           permission-contents: write
 
       - name: Drop the private key from the job environment
-        if: steps.diff.outputs.behind == 'true'
+        if: always() && steps.diff.outputs.behind == 'true'
         run: echo "RELEASE_APP_PRIVATE_KEY=" >> "$GITHUB_ENV"
 
       - name: Push production/main onto staging main
