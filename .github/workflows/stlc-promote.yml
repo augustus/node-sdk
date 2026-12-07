@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   promote:
@@ -36,15 +37,43 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Assume the release credentials role
+        id: release_role
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.RELEASE_BOT_ROLE_ARN }}
+          role-session-name: stlc-promote-${{ github.run_id }}
+          role-duration-seconds: 900
+          aws-region: eu-central-1
+          output-credentials: true
+          output-env-credentials: false
+
+      - name: Get release app credentials
+        uses: aws-actions/aws-secretsmanager-get-secrets@e952bd7125c27e5be0060e50955b90a7e5addd99 # v4.0.0
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.release_role.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.release_role.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.release_role.outputs.aws-session-token }}
+          AWS_REGION: eu-central-1
+        with:
+          # RELEASE_APP_CLIENT_ID, RELEASE_APP_PRIVATE_KEY
+          secret-ids: |
+            RELEASE_APP,${{ vars.RELEASE_BOT_SECRET_ID }}
+          parse-json-secrets: true
+
       - name: Generate GitHub App token
         id: app_token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
-          client-id: ${{ vars.IVY_RELEASE_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.IVY_RELEASE_BOT_APP_PRIVATE_KEY }}
+          client-id: ${{ env.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ env.RELEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: node-sdk
           permission-contents: write
+
+      - name: Drop the private key from the job environment
+        if: always()
+        run: echo "RELEASE_APP_PRIVATE_KEY=" >> "$GITHUB_ENV"
 
       - name: Fetch production main
         env:
