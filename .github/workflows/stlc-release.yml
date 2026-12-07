@@ -38,7 +38,6 @@ jobs:
           role-session-name: stlc-release-${{ github.run_id }}
           role-duration-seconds: 900
           aws-region: eu-central-1
-          # Only the secrets step gets these credentials
           output-credentials: true
           output-env-credentials: false
 
