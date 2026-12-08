@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.27.0](https://github.com/augustus/node-sdk/compare/v2.26.0...v2.27.0) (2026-12-08)
+
+
+### Features
+
+* **api:** new sdk build due to api update ([424aaac](https://github.com/augustus/node-sdk/commit/424aaacaa2c88aef10853aa2bd259cf457dd8e3c))
+
 ## [2.26.0](https://github.com/augustus/node-sdk/compare/v2.25.0...v2.26.0) (2026-12-03)
 
 
