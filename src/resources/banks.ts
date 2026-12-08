@@ -1043,7 +1043,10 @@ export interface BankListParams {
   capability?: 'pis';
 
   /**
-   * ISO 4217 currency code. Filter banks with provided currency only.
+   * ISO 4217 currency code. Returns only banks whose payment rails carry this
+   * currency. Checkout with paymentMode `direct` accepts EUR, GBP, PLN and DKK. With
+   * `settlement`, it accepts a currency only when the merchant has an active account
+   * in it.
    */
   currency?: 'EUR' | 'USD' | 'GBP' | 'PLN' | 'SEK' | 'DKK';
 
@@ -1331,7 +1334,10 @@ export interface BankSearchParams {
   capability?: 'pis';
 
   /**
-   * ISO 4217 currency code. Filter banks with provided currency only.
+   * ISO 4217 currency code. Returns only banks whose payment rails carry this
+   * currency. Checkout with paymentMode `direct` accepts EUR, GBP, PLN and DKK. With
+   * `settlement`, it accepts a currency only when the merchant has an active account
+   * in it.
    */
   currency?: 'EUR' | 'USD' | 'GBP' | 'PLN' | 'SEK' | 'DKK';
 
