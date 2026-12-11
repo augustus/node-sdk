@@ -27,7 +27,7 @@ describe('resource subscription', () => {
 
   // Mock server tests are disabled
   test.skip('update: only required params', async () => {
-    const responsePromise = client.webhook.subscription.update({ id: {} });
+    const responsePromise = client.webhook.subscription.update({ id: 'id' });
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;
@@ -40,7 +40,7 @@ describe('resource subscription', () => {
   // Mock server tests are disabled
   test.skip('update: required and optional params', async () => {
     const response = await client.webhook.subscription.update({
-      id: {},
+      id: 'id',
       events: ['test'],
       url: 'url',
     });
@@ -60,7 +60,7 @@ describe('resource subscription', () => {
 
   // Mock server tests are disabled
   test.skip('delete: only required params', async () => {
-    const responsePromise = client.webhook.subscription.delete({ id: {} });
+    const responsePromise = client.webhook.subscription.delete({ id: 'id' });
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;
@@ -72,12 +72,12 @@ describe('resource subscription', () => {
 
   // Mock server tests are disabled
   test.skip('delete: required and optional params', async () => {
-    const response = await client.webhook.subscription.delete({ id: {} });
+    const response = await client.webhook.subscription.delete({ id: 'id' });
   });
 
   // Mock server tests are disabled
   test.skip('ping: only required params', async () => {
-    const responsePromise = client.webhook.subscription.ping({ id: {} });
+    const responsePromise = client.webhook.subscription.ping({ id: 'id' });
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;
@@ -89,6 +89,6 @@ describe('resource subscription', () => {
 
   // Mock server tests are disabled
   test.skip('ping: required and optional params', async () => {
-    const response = await client.webhook.subscription.ping({ id: {} });
+    const response = await client.webhook.subscription.ping({ id: 'id' });
   });
 });

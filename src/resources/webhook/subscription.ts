@@ -318,7 +318,7 @@ export interface SubscriptionUpdateParams {
   /**
    * The unique identifier of the webhook subscription to update
    */
-  id: unknown;
+  id: string;
 
   /**
    * The new events to subscribe the url to
@@ -385,14 +385,14 @@ export interface SubscriptionDeleteParams {
   /**
    * The unique identifier of the webhook subscription to delete
    */
-  id: unknown;
+  id: string;
 }
 
 export interface SubscriptionPingParams {
   /**
    * The unique identifier of the webhook subscription to ping
    */
-  id: unknown;
+  id: string;
 }
 
 export declare namespace Subscription {
