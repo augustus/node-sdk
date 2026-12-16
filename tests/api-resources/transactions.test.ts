@@ -10,7 +10,7 @@ const client = new Ivy({
 describe('resource transactions', () => {
   // Mock server tests are disabled
   test.skip('list: only required params', async () => {
-    const responsePromise = client.transactions.list({ from: 0, to: 0 });
+    const responsePromise = client.transactions.list({ from: -62167219199.001, to: -62167219199.001 });
     const rawResponse = await responsePromise.asResponse();
     expect(rawResponse).toBeInstanceOf(Response);
     const response = await responsePromise;
@@ -23,8 +23,8 @@ describe('resource transactions', () => {
   // Mock server tests are disabled
   test.skip('list: required and optional params', async () => {
     const response = await client.transactions.list({
-      from: 0,
-      to: 0,
+      from: -62167219199.001,
+      to: -62167219199.001,
       accountId: '182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e',
       afterCursor: 'x',
     });

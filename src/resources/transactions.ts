@@ -251,12 +251,12 @@ export namespace TransactionListResponse {
 
 export interface TransactionListParams {
   /**
-   * Start timestamp (inclusive) - unix timestamp
+   * Start timestamp (inclusive) - unix timestamp in seconds
    */
   from: number;
 
   /**
-   * End timestamp (exclusive) - unix timestamp
+   * End timestamp (exclusive) - unix timestamp in seconds
    */
   to: number;
 
