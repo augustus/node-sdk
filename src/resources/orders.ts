@@ -116,10 +116,6 @@ export interface OrderCreateResponse {
    */
   category?: string;
 
-  climateActionMode?: OrderCreateResponse.ClimateActionMode;
-
-  co2Grams?: number;
-
   /**
    * The unique identifier of the customer who placed the order.
    */
@@ -137,8 +133,6 @@ export interface OrderCreateResponse {
 
   guest?: boolean;
 
-  impactOffsetProjects?: Array<unknown>;
-
   /**
    * The list of line items sold with the order.
    */
@@ -155,11 +149,6 @@ export interface OrderCreateResponse {
    * storing additional information about the object in a structured format.
    */
   metadata?: { [key: string]: unknown };
-
-  /**
-   * The project related to the order.
-   */
-  offsetProject?: string;
 
   /**
    * The financial address of the payer associated with the order. Only available
@@ -229,8 +218,6 @@ export interface OrderCreateResponse {
    * The unique id of the transaction.
    */
   transactionId?: string;
-
-  trees?: number;
 }
 
 export namespace OrderCreateResponse {
@@ -519,12 +506,6 @@ export namespace OrderCreateResponse {
     region?: string;
   }
 
-  export interface ClimateActionMode {
-    amount: number;
-
-    type: 'transaction' | 'amount';
-  }
-
   /**
    * The destination bank account and statement reference for the order.
    */
@@ -665,8 +646,6 @@ export namespace OrderCreateResponse {
       | '5977'
       | '5999'
       | '7629';
-
-    co2Grams?: number;
 
     EAN?: string;
 
@@ -1373,10 +1352,6 @@ export interface OrderRetrieveResponse {
    */
   category?: string;
 
-  climateActionMode?: OrderRetrieveResponse.ClimateActionMode;
-
-  co2Grams?: number;
-
   /**
    * The unique identifier of the customer who placed the order.
    */
@@ -1394,8 +1369,6 @@ export interface OrderRetrieveResponse {
 
   guest?: boolean;
 
-  impactOffsetProjects?: Array<unknown>;
-
   /**
    * The list of line items sold with the order.
    */
@@ -1412,11 +1385,6 @@ export interface OrderRetrieveResponse {
    * storing additional information about the object in a structured format.
    */
   metadata?: { [key: string]: unknown };
-
-  /**
-   * The project related to the order.
-   */
-  offsetProject?: string;
 
   /**
    * The financial address of the payer associated with the order. Only available
@@ -1486,8 +1454,6 @@ export interface OrderRetrieveResponse {
    * The unique id of the transaction.
    */
   transactionId?: string;
-
-  trees?: number;
 }
 
 export namespace OrderRetrieveResponse {
@@ -1776,12 +1742,6 @@ export namespace OrderRetrieveResponse {
     region?: string;
   }
 
-  export interface ClimateActionMode {
-    amount: number;
-
-    type: 'transaction' | 'amount';
-  }
-
   /**
    * The destination bank account and statement reference for the order.
    */
@@ -1922,8 +1882,6 @@ export namespace OrderRetrieveResponse {
       | '5977'
       | '5999'
       | '7629';
-
-    co2Grams?: number;
 
     EAN?: string;
 
@@ -2630,10 +2588,6 @@ export interface OrderExpireResponse {
    */
   category?: string;
 
-  climateActionMode?: OrderExpireResponse.ClimateActionMode;
-
-  co2Grams?: number;
-
   /**
    * The unique identifier of the customer who placed the order.
    */
@@ -2651,8 +2605,6 @@ export interface OrderExpireResponse {
 
   guest?: boolean;
 
-  impactOffsetProjects?: Array<unknown>;
-
   /**
    * The list of line items sold with the order.
    */
@@ -2669,11 +2621,6 @@ export interface OrderExpireResponse {
    * storing additional information about the object in a structured format.
    */
   metadata?: { [key: string]: unknown };
-
-  /**
-   * The project related to the order.
-   */
-  offsetProject?: string;
 
   /**
    * The financial address of the payer associated with the order. Only available
@@ -2743,8 +2690,6 @@ export interface OrderExpireResponse {
    * The unique id of the transaction.
    */
   transactionId?: string;
-
-  trees?: number;
 }
 
 export namespace OrderExpireResponse {
@@ -3033,12 +2978,6 @@ export namespace OrderExpireResponse {
     region?: string;
   }
 
-  export interface ClimateActionMode {
-    amount: number;
-
-    type: 'transaction' | 'amount';
-  }
-
   /**
    * The destination bank account and statement reference for the order.
    */
@@ -3179,8 +3118,6 @@ export namespace OrderExpireResponse {
       | '5977'
       | '5999'
       | '7629';
-
-    co2Grams?: number;
 
     EAN?: string;
 

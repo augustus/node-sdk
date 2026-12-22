@@ -342,10 +342,6 @@ export interface CheckoutsessionCreateResponse {
 
   handshake?: boolean;
 
-  impactOffsetProjects?: Array<string>;
-
-  incentiveMode?: string;
-
   locale?: 'de' | 'nl' | 'en' | 'fr' | 'es' | 'fi' | 'it' | 'pt' | 'sv' | 'pl' | 'sk' | 'lt';
 
   market?:
@@ -602,8 +598,6 @@ export interface CheckoutsessionCreateResponse {
 
   metadata?: { [key: string]: unknown };
 
-  offsetProject?: string;
-
   paymentMode?: 'direct' | 'settlement';
 
   paymentSchemeSelection?: 'instant_preferred' | 'standard' | 'instant_only';
@@ -665,8 +659,6 @@ export namespace CheckoutsessionCreateResponse {
       | '5977'
       | '5999'
       | '7629';
-
-    co2Grams?: number;
 
     EAN?: string;
 
@@ -1831,10 +1823,6 @@ export interface CheckoutsessionRetrieveResponse {
 
   handshake?: boolean;
 
-  impactOffsetProjects?: Array<string>;
-
-  incentiveMode?: string;
-
   locale?: 'de' | 'nl' | 'en' | 'fr' | 'es' | 'fi' | 'it' | 'pt' | 'sv' | 'pl' | 'sk' | 'lt';
 
   market?:
@@ -2091,8 +2079,6 @@ export interface CheckoutsessionRetrieveResponse {
 
   metadata?: { [key: string]: unknown };
 
-  offsetProject?: string;
-
   paymentMode?: 'direct' | 'settlement';
 
   paymentSchemeSelection?: 'instant_preferred' | 'standard' | 'instant_only';
@@ -2154,8 +2140,6 @@ export namespace CheckoutsessionRetrieveResponse {
       | '5977'
       | '5999'
       | '7629';
-
-    co2Grams?: number;
 
     EAN?: string;
 
@@ -3320,10 +3304,6 @@ export interface CheckoutsessionExpireResponse {
 
   handshake?: boolean;
 
-  impactOffsetProjects?: Array<string>;
-
-  incentiveMode?: string;
-
   locale?: 'de' | 'nl' | 'en' | 'fr' | 'es' | 'fi' | 'it' | 'pt' | 'sv' | 'pl' | 'sk' | 'lt';
 
   market?:
@@ -3580,8 +3560,6 @@ export interface CheckoutsessionExpireResponse {
 
   metadata?: { [key: string]: unknown };
 
-  offsetProject?: string;
-
   paymentMode?: 'direct' | 'settlement';
 
   paymentSchemeSelection?: 'instant_preferred' | 'standard' | 'instant_only';
@@ -3643,8 +3621,6 @@ export namespace CheckoutsessionExpireResponse {
       | '5977'
       | '5999'
       | '7629';
-
-    co2Grams?: number;
 
     EAN?: string;
 
